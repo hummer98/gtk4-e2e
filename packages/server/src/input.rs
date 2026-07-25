@@ -31,12 +31,31 @@ use gtk::prelude::*;
 /// | `NoActiveWindow`                | 422  |
 #[derive(Debug, Clone, PartialEq)]
 pub enum TapError {
-    SelectorNotFound { selector: String },
-    NoWidgetAtPoint { x: i32, y: i32 },
-    UnsupportedWidget { widget_type: String },
-    WidgetNotVisible { selector: Option<String> },
-    WidgetDisabled { selector: Option<String> },
-    OutOfBounds { x: i32, y: i32 },
+    SelectorNotFound {
+        selector: String,
+    },
+    /// issue #20: a scope selector + text tap matched no text-bearing widget.
+    NoWidgetForText {
+        selector: String,
+        text: String,
+    },
+    NoWidgetAtPoint {
+        x: i32,
+        y: i32,
+    },
+    UnsupportedWidget {
+        widget_type: String,
+    },
+    WidgetNotVisible {
+        selector: Option<String>,
+    },
+    WidgetDisabled {
+        selector: Option<String>,
+    },
+    OutOfBounds {
+        x: i32,
+        y: i32,
+    },
     NoActiveWindow,
 }
 
@@ -45,6 +64,9 @@ impl std::fmt::Display for TapError {
         match self {
             TapError::SelectorNotFound { selector } => {
                 write!(f, "selector_not_found: {selector}")
+            }
+            TapError::NoWidgetForText { selector, text } => {
+                write!(f, "no_widget_for_text: scope={selector:?} text={text:?}")
             }
             TapError::NoWidgetAtPoint { x, y } => {
                 write!(f, "no_widget_at_point: ({x}, {y})")

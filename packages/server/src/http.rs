@@ -122,7 +122,7 @@ async fn post_tap(State(state): State<AppState>, body: String) -> Response {
 
     // Pre-validate selectors before crossing into the GLib main thread, so
     // the parser error becomes 422 invalid_selector rather than 404.
-    if let TapTarget::Selector { selector } = &target {
+    if let TapTarget::Selector { selector, .. } = &target {
         if let Err(e) = parse_selector(selector) {
             return validation_error("invalid_selector", json!({"reason": e.reason}));
         }
@@ -152,6 +152,10 @@ fn tap_error_response(e: TapError) -> Response {
         TapError::SelectorNotFound { selector } => error_response(
             StatusCode::NOT_FOUND,
             json!({ "error": "selector_not_found", "selector": selector }),
+        ),
+        TapError::NoWidgetForText { selector, text } => error_response(
+            StatusCode::NOT_FOUND,
+            json!({ "error": "no_widget_for_text", "selector": selector, "text": text }),
         ),
         TapError::NoWidgetAtPoint { x, y } => error_response(
             StatusCode::NOT_FOUND,

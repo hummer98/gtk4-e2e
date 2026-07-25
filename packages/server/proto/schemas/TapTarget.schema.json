@@ -6,6 +6,12 @@
       "properties": {
         "selector": {
           "type": "string"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -45,6 +51,6 @@
       "type": "object"
     }
   },
-  "description": "Body of `POST /test/tap`.\n\nUntagged so the wire shape is `{ \"selector\": \"#btn1\" }` or `{ \"xy\": { \"x\": 1, \"y\": 2 } }`. Plan §Q10 explicitly forbids `pub type TapRequest = TapTarget` aliasing — `TapTarget` is the single name used end-to-end (schema title → TS type → SDK method signature).",
+  "description": "Body of `POST /test/tap`.\n\nUntagged so the wire shape is `{ \"selector\": \"#btn1\" }`, `{ \"selector\": \"#mode-switcher\", \"text\": \"Mode Two\" }`, or `{ \"xy\": { \"x\": 1, \"y\": 2 } }`. Plan §Q10 explicitly forbids `pub type TapRequest = TapTarget` aliasing — `TapTarget` is the single name used end-to-end (schema title → TS type → SDK method signature).\n\n`text` (issue #20) turns the selector into a **scope**: within the subtree of each `selector` match, tap the widget whose display text equals `text` (retargeted to its nearest activatable ancestor, like an xy tap — issue #12). This reaches unnamed widgets that carry a label, e.g. the auto- generated `GtkToggleButton` tabs of a `GtkStackSwitcher`. Omitting `text` keeps the plain selector tap.",
   "title": "TapTarget"
 }

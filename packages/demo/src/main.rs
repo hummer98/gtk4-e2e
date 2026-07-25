@@ -253,8 +253,13 @@ fn build_ui(
     mode_stack.set_widget_name("mode-stack");
     let mode1_page = Label::new(Some("mode1 content"));
     let mode2_page = Label::new(Some("mode2 content"));
-    mode_stack.add_named(&mode1_page, Some("mode1"));
-    mode_stack.add_named(&mode2_page, Some("mode2"));
+    // issue #20: give the pages titles so the StackSwitcher tabs carry visible
+    // label text ("Mode One" / "Mode Two"). The tabs stay unnamed
+    // GtkToggleButtons, so a scope-selector + text tap
+    // (`{selector: "#mode-switcher", text: "Mode Two"}`) is the way to reach
+    // them — see popover-bounds/tab scenarios.
+    mode_stack.add_titled(&mode1_page, Some("mode1"), "Mode One");
+    mode_stack.add_titled(&mode2_page, Some("mode2"), "Mode Two");
 
     // issue #12: a StackSwitcher driving `mode_stack`. Its tabs are
     // auto-generated, *unnamed* `GtkToggleButton`s whose content is a
