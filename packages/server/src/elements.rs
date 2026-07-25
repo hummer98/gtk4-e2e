@@ -86,6 +86,7 @@ pub fn walk_elements(
                     props,
                     &mut counter,
                     &mut roots,
+                    None,
                 );
             }
         }
@@ -95,6 +96,7 @@ pub fn walk_elements(
     Ok(ElementsResponse { roots, count })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_matches(
     widget: &gtk::Widget,
     window_root: &gtk::Widget,
@@ -103,16 +105,55 @@ fn collect_matches(
     props: &[String],
     counter: &mut u32,
     roots: &mut Vec<ElementInfo>,
+    popover_origin: Option<&PopoverFrame>,
 ) {
     if widget_matches(widget, sel) {
-        let info = to_element_info(widget, window_root, 0, max_depth, props, counter, None);
+        // issue #23: a matched widget that lives inside an open popover is on a
+        // separate surface, so `compute_bounds(window_root)` fails on X11 /
+        // Wayland. Hand `to_element_info` the enclosing popover's frame (built
+        // during descent) so its bounds are composed (branch 3) instead of
+        // dropped to null. `popover_origin` is None when the match is not inside
+        // a popover, or when the match *is* the popover root (its own branch 2
+        // builds the frame). On quartz cross-surface `compute_bounds` returns
+        // Some, so this path only changes behaviour on X11 / Wayland.
+        let info = to_element_info(
+            widget,
+            window_root,
+            0,
+            max_depth,
+            props,
+            counter,
+            popover_origin,
+        );
         roots.push(info);
         return;
     }
+    // Establish the frame descendants need: if this widget is a popover root
+    // with a realized popup surface, its children live on that surface and must
+    // compose against it; otherwise the enclosing frame (if any) is inherited.
+    let own_frame: Option<PopoverFrame> = if widget.dynamic_cast_ref::<gtk::Popover>().is_some() {
+        popover_root_frame(widget, window_root).map(|(_, origin)| PopoverFrame {
+            origin,
+            root: widget.clone(),
+        })
+    } else {
+        None
+    };
+    let child_origin: Option<&PopoverFrame> = own_frame.as_ref().or(popover_origin);
+
     let mut cur = widget.first_child();
     while let Some(child) = cur {
         let next = child.next_sibling();
-        collect_matches(&child, window_root, sel, max_depth, props, counter, roots);
+        collect_matches(
+            &child,
+            window_root,
+            sel,
+            max_depth,
+            props,
+            counter,
+            roots,
+            child_origin,
+        );
         cur = next;
     }
 }
