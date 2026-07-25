@@ -513,7 +513,12 @@ mod tests {
         );
 
         let xy: TapTarget = serde_json::from_str(r#"{"xy":{"x":3,"y":4}}"#).unwrap();
-        assert_eq!(xy, TapTarget::Xy { xy: XY { x: 3, y: 4 } });
+        assert_eq!(
+            xy,
+            TapTarget::Xy {
+                xy: XY { x: 3, y: 4 }
+            }
+        );
     }
 
     // `text: None` must not appear on the wire, keeping the bare-selector shape
