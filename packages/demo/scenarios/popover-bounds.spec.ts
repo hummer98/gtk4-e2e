@@ -176,6 +176,39 @@ describe.skipIf(!haveDisplay)("scenarios/popover-bounds", () => {
     }
   }, 30_000);
 
+  test("selector-scoped query composes in-popover bounds (issue #23)", async () => {
+    const { client, teardown } = await spawnDemo(20_000);
+    try {
+      await waitVisible(client, "#bounds-popover-btn", 5_000);
+      await waitRootSettled(client, 5_000);
+
+      await client.tap("#bounds-popover-btn");
+      await waitVisible(client, "#bounds-popover-content", 5_000);
+
+      // The full-tree walk composes cross-surface bounds; use it as the oracle.
+      const fromFullTree = await settledBounds(client, "bounds-popover-content", 5_000);
+
+      // A selector-scoped query for the SAME in-popover widget must now return
+      // the same composed bounds, not null. Before the collect_matches fix the
+      // selector path handed the matched widget no popover frame, so on
+      // X11/Wayland its bounds serialized as null (issue #23).
+      const scoped = await client.elements({ selector: "#bounds-popover-content" });
+      const node = findNode(scoped.roots, "bounds-popover-content");
+      expect(node).toBeDefined();
+      const b = node?.bounds as Bounds | undefined;
+      expect(b, `selector-scoped bounds must not be null (issue #23)`).toBeDefined();
+      expect(b?.width).toBeGreaterThan(0);
+      expect(b?.height).toBeGreaterThan(0);
+      // Same value as the full-tree walk (both compose against the popover root).
+      expect(b?.x).toBe(fromFullTree.x);
+      expect(b?.y).toBe(fromFullTree.y);
+      expect(b?.width).toBe(fromFullTree.width);
+      expect(b?.height).toBe(fromFullTree.height);
+    } finally {
+      await teardown();
+    }
+  }, 30_000);
+
   test("same-surface widget keeps legacy bounds shape", async () => {
     const { client, teardown } = await spawnDemo(20_000);
     try {
