@@ -33,7 +33,7 @@ Each capability is advertised in `GET /test/info` and exposed both as an HTTP/We
 | Capability | Endpoint | CLI | Purpose |
 |---|---|---|---|
 | `info`       | `GET /test/info`        | `info`                       | Instance metadata + advertised capabilities |
-| `tap`        | `POST /test/tap`        | `tap <selector\|x,y>`        | Click/activate a widget (Button / Switch / CheckButton / ToggleButton); xy taps retarget to the nearest activatable ancestor, so a tap on a button's label / a StackSwitcher tab works |
+| `tap`        | `POST /test/tap`        | `tap <selector\|x,y>`        | Click/activate a widget (Button / Switch / CheckButton / ToggleButton); xy taps retarget to the nearest activatable ancestor, so a tap on a button's label / a StackSwitcher tab works. `{selector, text}` scopes to `selector` and taps the descendant whose label text equals `text` — reaches unnamed labelled widgets like StackSwitcher tabs (issue #20) |
 | `type`       | `POST /test/type`       | `type <selector> <text>`     | Replace text content of an Editable / TextView |
 | `focus`      | `POST /test/focus`      | `focus <selector>`           | `grab_focus()` a widget so `:focus` / `:focus-within` CSS renders for screenshot checks |
 | `swipe`      | `POST /test/swipe`      | `swipe <x1,y1> <x2,y2>`      | Animate a scroll gesture over the nearest `ScrolledWindow` |

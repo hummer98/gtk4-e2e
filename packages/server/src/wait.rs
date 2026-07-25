@@ -145,7 +145,7 @@ pub(crate) fn dispatch_tap(
     reply: tokio::sync::oneshot::Sender<Result<(), TapError>>,
 ) {
     let plan = match target {
-        TapTarget::Selector { selector } => {
+        TapTarget::Selector { selector, text } => {
             let sel = match parse_selector(selector) {
                 Ok(s) => s,
                 Err(e) => {
@@ -160,17 +160,38 @@ pub(crate) fn dispatch_tap(
                     return;
                 }
             };
-            let tree = GtkTree { app };
-            let widget = match find_first(tree, &sel) {
-                Some(w) => w,
+            match text {
+                // issue #20: scope selector + text. Find the text-bearing widget
+                // inside the scope and retarget to its nearest activatable
+                // ancestor (the text is a Label inside e.g. a StackSwitcher tab),
+                // mirroring the xy-tap fallback (issue #12).
+                Some(t) => match crate::elements::find_by_text_in_scope(app, &sel, t) {
+                    Some(widget) => {
+                        let target = crate::input::nearest_activatable(&widget).unwrap_or(widget);
+                        validate_tap(&target, Some(selector))
+                    }
+                    None => {
+                        let _ = reply.send(Err(TapError::NoWidgetForText {
+                            selector: selector.clone(),
+                            text: t.clone(),
+                        }));
+                        return;
+                    }
+                },
                 None => {
-                    let _ = reply.send(Err(TapError::SelectorNotFound {
-                        selector: selector.clone(),
-                    }));
-                    return;
+                    let tree = GtkTree { app };
+                    let widget = match find_first(tree, &sel) {
+                        Some(w) => w,
+                        None => {
+                            let _ = reply.send(Err(TapError::SelectorNotFound {
+                                selector: selector.clone(),
+                            }));
+                            return;
+                        }
+                    };
+                    validate_tap(&widget, Some(selector))
                 }
-            };
-            validate_tap(&widget, Some(selector))
+            }
         }
         TapTarget::Xy { xy } => {
             use crate::gtk::prelude::*;

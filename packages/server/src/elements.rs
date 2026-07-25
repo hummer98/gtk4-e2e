@@ -393,7 +393,7 @@ fn to_element_info(
 ///
 /// The `GtkLabel` arm runs first only for clarity; the three widget classes
 /// are disjoint so the order does not change the result.
-fn widget_display_text(widget: &gtk::Widget) -> Option<String> {
+pub(crate) fn widget_display_text(widget: &gtk::Widget) -> Option<String> {
     if let Some(label) = widget.dynamic_cast_ref::<gtk::Label>() {
         return Some(label.text().to_string());
     }
@@ -407,6 +407,63 @@ fn widget_display_text(widget: &gtk::Widget) -> Option<String> {
                 .text(&buffer.start_iter(), &buffer.end_iter(), false)
                 .to_string(),
         );
+    }
+    None
+}
+
+/// issue #20: within every subtree rooted at a widget matching `scope`, find
+/// the first widget (DFS pre-order) whose display text exactly equals `text`.
+///
+/// Used by the `tap` scope-selector + text mode to reach unnamed, labelled
+/// widgets (e.g. `GtkStackSwitcher` tabs). Returns the text-bearing widget
+/// itself (a `GtkLabel` for a switcher tab); the caller retargets it to the
+/// nearest activatable ancestor before tapping, mirroring the xy-tap fallback
+/// (issue #12).
+pub(crate) fn find_by_text_in_scope(
+    app: &gtk::Application,
+    scope: &Selector,
+    text: &str,
+) -> Option<gtk::Widget> {
+    fn text_descendant(node: &gtk::Widget, text: &str) -> Option<gtk::Widget> {
+        if widget_display_text(node).as_deref() == Some(text) {
+            return Some(node.clone());
+        }
+        let mut cur = node.first_child();
+        while let Some(child) = cur {
+            let next = child.next_sibling();
+            if let Some(hit) = text_descendant(&child, text) {
+                return Some(hit);
+            }
+            cur = next;
+        }
+        None
+    }
+
+    fn walk(node: &gtk::Widget, scope: &Selector, text: &str) -> Option<gtk::Widget> {
+        // At each scope match, search its whole subtree for the text. If the
+        // scope did not match (or matched but held no text hit), keep walking
+        // so a scope match deeper / elsewhere still gets a chance.
+        if widget_matches(node, scope) {
+            if let Some(hit) = text_descendant(node, text) {
+                return Some(hit);
+            }
+        }
+        let mut cur = node.first_child();
+        while let Some(child) = cur {
+            let next = child.next_sibling();
+            if let Some(hit) = walk(&child, scope, text) {
+                return Some(hit);
+            }
+            cur = next;
+        }
+        None
+    }
+
+    for window in app.windows() {
+        let root = window.upcast::<gtk::Widget>();
+        if let Some(hit) = walk(&root, scope, text) {
+            return Some(hit);
+        }
     }
     None
 }

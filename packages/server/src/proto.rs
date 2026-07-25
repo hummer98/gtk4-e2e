@@ -61,15 +61,29 @@ pub struct XY {
 
 /// Body of `POST /test/tap`.
 ///
-/// Untagged so the wire shape is `{ "selector": "#btn1" }` or
+/// Untagged so the wire shape is `{ "selector": "#btn1" }`,
+/// `{ "selector": "#mode-switcher", "text": "Mode Two" }`, or
 /// `{ "xy": { "x": 1, "y": 2 } }`. Plan §Q10 explicitly forbids
 /// `pub type TapRequest = TapTarget` aliasing — `TapTarget` is the single name
 /// used end-to-end (schema title → TS type → SDK method signature).
+///
+/// `text` (issue #20) turns the selector into a **scope**: within the subtree
+/// of each `selector` match, tap the widget whose display text equals `text`
+/// (retargeted to its nearest activatable ancestor, like an xy tap — issue
+/// #12). This reaches unnamed widgets that carry a label, e.g. the auto-
+/// generated `GtkToggleButton` tabs of a `GtkStackSwitcher`. Omitting `text`
+/// keeps the plain selector tap.
 #[derive(Serialize, Deserialize, JsonSchema, Debug, Clone, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum TapTarget {
-    Selector { selector: String },
-    Xy { xy: XY },
+    Selector {
+        selector: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
+    Xy {
+        xy: XY,
+    },
 }
 
 /// Body of `POST /test/type` (Step 9).
@@ -468,4 +482,54 @@ pub struct ElementInfo {
 pub struct ElementsResponse {
     pub roots: Vec<ElementInfo>,
     pub count: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // issue #20: the untagged `TapTarget` must accept a bare selector, a
+    // selector+text scope tap, and an xy tap — without the optional `text`
+    // field swallowing the `xy` shape.
+    #[test]
+    fn tap_target_deserializes_all_shapes() {
+        let sel: TapTarget = serde_json::from_str(r##"{"selector":"#btn1"}"##).unwrap();
+        assert_eq!(
+            sel,
+            TapTarget::Selector {
+                selector: "#btn1".into(),
+                text: None,
+            }
+        );
+
+        let scoped: TapTarget =
+            serde_json::from_str(r##"{"selector":"#mode-switcher","text":"Mode Two"}"##).unwrap();
+        assert_eq!(
+            scoped,
+            TapTarget::Selector {
+                selector: "#mode-switcher".into(),
+                text: Some("Mode Two".into()),
+            }
+        );
+
+        let xy: TapTarget = serde_json::from_str(r#"{"xy":{"x":3,"y":4}}"#).unwrap();
+        assert_eq!(
+            xy,
+            TapTarget::Xy {
+                xy: XY { x: 3, y: 4 }
+            }
+        );
+    }
+
+    // `text: None` must not appear on the wire, keeping the bare-selector shape
+    // byte-identical to the pre-#20 payload.
+    #[test]
+    fn tap_target_omits_absent_text() {
+        let s = serde_json::to_string(&TapTarget::Selector {
+            selector: "#btn1".into(),
+            text: None,
+        })
+        .unwrap();
+        assert_eq!(s, r##"{"selector":"#btn1"}"##);
+    }
 }
