@@ -223,6 +223,36 @@ describe("cli tap", () => {
     expect(mock.receivedBodies.at(-1)?.body).toEqual({ selector: "#submit" });
   });
 
+  test("--text form sends {selector, text} (issue #20)", async () => {
+    mock = startMock({
+      tap: () => new Response(null, { status: 204 }),
+    });
+
+    const result = await runCli([
+      "tap",
+      "#mode-switcher",
+      "--text",
+      "Mode Two",
+      "--port",
+      String(mock.port),
+    ]);
+    expect(result.exitCode).toBe(0);
+    expect(mock.receivedBodies.at(-1)?.body).toEqual({
+      selector: "#mode-switcher",
+      text: "Mode Two",
+    });
+  });
+
+  test("--text with coordinate target is rejected", async () => {
+    mock = startMock({
+      tap: () => new Response(null, { status: 204 }),
+    });
+
+    const result = await runCli(["tap", "10,20", "--text", "x", "--port", String(mock.port)]);
+    expect(result.exitCode).not.toBe(0);
+    expect(mock.receivedBodies.length).toBe(0);
+  });
+
   test("exits 5 on HttpError (404 selector_not_found)", async () => {
     // Plan Review M2: server 404 is now domain not-found (e.g.
     // selector_not_found), not capability missing. Capability missing

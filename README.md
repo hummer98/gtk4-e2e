@@ -326,7 +326,7 @@ three slash commands and an auto-triggering SKILL:
 
 | Slash command | Purpose |
 |---|---|
-| `/gtk4-e2e:e2e-tap`      | Tap a widget by selector or coordinates |
+| `/gtk4-e2e:e2e-tap`      | Tap a widget by selector, coordinates, or `--text` within a selector scope |
 | `/gtk4-e2e:e2e-record`   | Manage screen recording (start / stop / status) |
 | `/gtk4-e2e:e2e-scenario` | Run a `bun test` scenario file |
 

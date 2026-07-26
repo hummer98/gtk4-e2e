@@ -35,7 +35,8 @@ const USAGE = `gtk4-e2e <subcommand> [args] [flags]
 
 Subcommands:
   info                              GET /test/info → JSON to stdout
-  tap <selector|x,y>                POST /test/tap
+  tap <selector|x,y> [--text <s>]   POST /test/tap (--text: tap the labelled
+                                    descendant in the selector's scope, #20)
   type <selector> <text>            POST /test/type
   focus <selector>                  POST /test/focus (grab_focus → :focus CSS)
   swipe <x1,y1> <x2,y2>             POST /test/swipe (default duration 300ms)
@@ -71,6 +72,7 @@ Flags (apply to all subcommands):
   --fps <n>       recorder framerate (default: 30)
   --duration <ms> swipe gesture duration in ms (default: 300)
   --selector <s>  selector for elements / screenshot (e.g. #input1 or .primary)
+  --text <s>      tap: match a labelled descendant within the selector scope
   --max-depth <n> cap subtree depth for elements (0 = root only)
   --window <idx>  screenshot: capture toplevel window by index (app.windows())
   --props <names> comma-separated GObject property names to read per matched
@@ -108,6 +110,7 @@ interface ParsedArgs {
     threshold?: number;
     waypoints?: string;
     noRelease: boolean;
+    text?: string;
     verbose: boolean;
     help: boolean;
   };
@@ -202,6 +205,12 @@ function parseArgs(argv: string[]): ParsedArgs {
       const v = argv[++i];
       if (v === undefined) throw new ArgvError("--selector requires a value");
       result.flags.selector = v;
+      continue;
+    }
+    if (a === "--text") {
+      const v = argv[++i];
+      if (v === undefined) throw new ArgvError("--text requires a value");
+      result.flags.text = v;
       continue;
     }
     if (a === "--max-depth") {
@@ -361,6 +370,16 @@ async function runTap(parsed: ParsedArgs): Promise<void> {
     throw new ArgvError("tap requires a target (<selector> or <x,y>)");
   }
   const target = parseTapTarget(parsed.positional[0]);
+  // issue #20: `--text` turns the selector into a scope and taps the descendant
+  // whose label text matches — for unnamed labelled widgets (StackSwitcher tabs).
+  if (parsed.flags.text !== undefined) {
+    if (typeof target !== "string") {
+      throw new ArgvError("--text requires a selector target, not coordinates");
+    }
+    const client = await buildClient(parsed);
+    await client.tap({ selector: target, text: parsed.flags.text });
+    return;
+  }
   const client = await buildClient(parsed);
   await client.tap(target);
 }
