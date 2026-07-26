@@ -1,6 +1,6 @@
 ---
 description: "Tap a widget in the running gtk4-e2e demo (or any consumer with the e2e feature on)."
-argument-hint: "<selector|x,y>"
+argument-hint: "<selector|x,y> [--text <label>]"
 allowed-tools: Bash
 ---
 
@@ -13,6 +13,9 @@ gtk4-e2e instance.
 
 - `/gtk4-e2e:e2e-tap "#submit"` — tap the widget matching the selector
 - `/gtk4-e2e:e2e-tap 100,200` — tap at window-local (x,y)
+- `/gtk4-e2e:e2e-tap "#mode-switcher" --text "Mode Two"` — scope to the selector
+  and tap the descendant whose label text equals `Mode Two`. Reaches unnamed
+  labelled widgets like `GtkStackSwitcher` tabs (issue #20).
 
 ## Action
 
@@ -39,4 +42,4 @@ If `$ARGUMENTS` is empty, ask the user for a selector or coordinates first.
 | 0    | tap accepted (HTTP 204) |
 | 3    | server returned 501 (capability missing) |
 | 4    | no instance reachable via discover() |
-| 5    | HTTP error from the server (e.g. 404 selector_not_found) |
+| 5    | HTTP error from the server (e.g. 404 selector_not_found, or 404 no_widget_for_text when `--text` matches nothing in scope) |
